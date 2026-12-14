@@ -1,7 +1,8 @@
 #hello world 
-from fastapi import FastAPI , HTTPException , status 
+from fastapi import FastAPI , HTTPException , status  , Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from typing import Optional
 
 
 version="1.0.0"
@@ -15,6 +16,11 @@ tasks=[
 
 class MakeTask(BaseModel):
     title : str=""
+
+class TaskUpdate(BaseModel):
+    title: Optional[str]= None
+    done : Optional[bool]=None
+    
 
 
 
@@ -51,3 +57,39 @@ def make_taks( task:MakeTask):
     tasks.append(new_task)
     return tasks[-1]
 
+@app.put("/tasks/{id}", status_code=200)
+def update_task(id: int, task_update: TaskUpdate):
+    # 1. Find the task
+    task = next((t for t in tasks if t["id"] == id), None)
+    if task is None:
+        return JSONResponse(status_code=404, content={"error": f"Task {id} not found"})
+    
+    # 2. Validate: Empty body means both are None
+    if task_update.title is None and task_update.done is None:
+        return JSONResponse(status_code=400, content={"error": "Request body cannot be empty"})
+    
+    # 3. Validate: If title is provided, it can't be empty/whitespace
+    if task_update.title is not None and not task_update.title.strip():
+        return JSONResponse(status_code=400, content={"error": "Title cannot be empty"})
+
+    # 4. Update the fields if they were provided
+    if task_update.title is not None:
+        task["title"] = task_update.title
+    if task_update.done is not None:
+        task["done"] = task_update.done
+        
+    return task
+
+
+@app.delete("/tasks/{id}", status_code=204)
+def delete_task(id: int):
+    # 1. Find the task
+    task = next((t for t in tasks if t["id"] == id), None)
+    if task is None:
+        return JSONResponse(status_code=404, content={"error": f"Task {id} not found"})
+    
+    # 2. Remove it from the list
+    tasks.remove(task)
+    
+    # 3. Return 204 No Content (FastAPI's Response object with no body)
+    return Response(status_code=204)
