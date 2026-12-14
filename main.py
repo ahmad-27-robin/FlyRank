@@ -1,9 +1,19 @@
 #hello world 
-from fastapi import FastAPI
+from fastapi import FastAPI , HTTPException , status 
+from fastapi.responses import JSONResponse
+
 
 title="my First app"
 version="1.0.0"
 app=FastAPI(title="my First app",version=version, description="building endpoints for flyrank" )
+
+tasks=[
+    {"id":1,"title":"Make the health endpoint","done":True},
+    {"id":2,"title":"Make the first wokrking endpoint","done":True},
+    {"id":3,"title":"Make a postgres databsase","done":False}
+]
+print(len(tasks)+1)
+
 
 @app.get("/")
 def hello():
@@ -14,4 +24,18 @@ def hello():
 def health():
     return {"status":"ok"}
 
+@app.get("/tasks")
+def get_tasks():
+    return {"Tasks":tasks}
+
+
+@app.get("/tasks/{id}")
+def get_tasks_by_id(id:int):
+
+    if id > len(tasks):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"task {id} not found")
+    task= next((t for t in tasks if t["id"]==id),None)
+    if task is None:
+        return JSONResponse(status_code=404, content={"error": f"Task {id} not found"})
+    return task
 
