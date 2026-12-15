@@ -3,6 +3,7 @@ from fastapi import FastAPI , HTTPException , status  , Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional
+import sqlite3
 
 
 version="1.0.0"
@@ -13,6 +14,47 @@ tasks=[
     {"id":2,"title":"Make the first wokrking endpoint","done":True},
     {"id":3,"title":"Make a postgres databsase","done":False}
 ]
+
+database_name="tasks.db"
+
+def get_db_connection():
+    conn=sqlite3.connect(database_name)
+    conn.row_factory=sqlite3.Row
+    return conn
+
+def init_db():
+    conn=get_db_connection()
+    cursor=conn.cursor()
+
+    #create table if does not already exist
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS  tasks(
+        id  INTEGER PRIMARY KEY AUTOINCREMENT,
+        title  TEXT NOT NULL,
+        done   BOOLEAN NOT NULL DEFAULT 0
+        )
+    ''')
+
+    cursor.execute("SELECT COUNT (*) FROM tasks")
+    count=cursor.fetchone()[0]
+
+    if count==0:
+        cursor.execute("INSERT INTO tasks (title , done) VALUES (?,?)", ("make the health endpoint",1))
+        cursor.execute("INSERT INTO tasks (title , done)  VALUES(?,?)",("making a post and put endpoint",1))
+        cursor.execute("INSERT INTO tasks (title , done) VALUES (?,?)",("making the postgres database",0))
+        conn.commit()
+    conn.close()
+
+def row_to_dict(row):
+    if row is None:
+        return None
+    d=dict(row)
+    d["done"]= bool(d["done"])
+    return d
+
+init_db()
+
+
 
 class MakeTask(BaseModel):
     title : str=""
@@ -35,7 +77,12 @@ def health():
 
 @app.get("/tasks")
 def get_tasks():
-    return {"Tasks":tasks}
+    conn=get_db_connection()
+    tasks=conn.execute("SELECT * FROM tasks").fetchall()
+    conn.close
+    return {"Tasks":[row_to_dict(task) for task in tasks]}
+
+
 
 
 @app.get("/tasks/{id}")
@@ -43,16 +90,29 @@ def get_tasks_by_id(id:int):
 
     if id > len(tasks):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"task {id} not found")
-    task= next((t for t in tasks if t["id"]==id),None)
+    conn=get_db_connection()
+    task=conn.execute("SELECT * FROM tasks  WHERE id = ?",(id,)).fetchone()
+    conn.close()
+    # task= next((t for t in tasks if t["id"]==id),None)
     if task is None:
         return JSONResponse(status_code=404, content={"error": f"Task {id} not found"})
-    return task
+    return row_to_dict(task) 
 
 
 @app.post("/tasks", status_code=201)
 def make_taks( task:MakeTask):
     if not task.title or not task.title.strip():
         return JSONResponse(status_code=400, content={"error": "Title is missing or empty"})
+    
+    conn= get_db_connection()
+    cursor=conn.execute("INSERT INTO tasks (title , done) VALUES (? , ?)",(task.title, 0))
+    conn.commit()
+    new_id=cursor.lastrowid
+    new_task=conn.execute("SELECT * FROM tasks WHERE id=?",(new_id,)).fetchone()
+    conn.close()
+    return row_to_dict(new_task)
+
+
     new_task={"id":len(tasks)+1, "title":task.title, "done":False}
     tasks.append(new_task)
     return tasks[-1]
@@ -71,6 +131,8 @@ def update_task(id: int, task_update: TaskUpdate):
     # 3. Validate: If title is provided, it can't be empty/whitespace
     if task_update.title is not None and not task_update.title.strip():
         return JSONResponse(status_code=400, content={"error": "Title cannot be empty"})
+
+
 
     # 4. Update the fields if they were provided
     if task_update.title is not None:
