@@ -113,29 +113,47 @@ def make_taks( task:MakeTask):
     return row_to_dict(new_task)
 
 
-    new_task={"id":len(tasks)+1, "title":task.title, "done":False}
-    tasks.append(new_task)
-    return tasks[-1]
+    # new_task={"id":len(tasks)+1, "title":task.title, "done":False}
+    # tasks.append(new_task)
+    # return tasks[-1]
 
 @app.put("/tasks/{id}", status_code=200)
 def update_task(id: int, task_update: TaskUpdate):
     # 1. Find the task
     task = next((t for t in tasks if t["id"] == id), None)
+    conn=get_db_connection()
+    task=conn.execute("SELECT * FROM tasks WHERE id =?",(id,)).fetchone()
+
     if task is None:
+        conn.close()
         return JSONResponse(status_code=404, content={"error": f"Task {id} not found"})
     
     # 2. Validate: Empty body means both are None
     if task_update.title is None and task_update.done is None:
+        conn.close()
         return JSONResponse(status_code=400, content={"error": "Request body cannot be empty"})
     
     # 3. Validate: If title is provided, it can't be empty/whitespace
     if task_update.title is not None and not task_update.title.strip():
+        conn.close()
         return JSONResponse(status_code=400, content={"error": "Title cannot be empty"})
+
+    new_title=task_update.title if task_update.title else task["title"]
+    new_done= task_update.done if task_update.done else task["done"]
+
+    conn.execute("UPDATE tasks SET title=? , done=? WHERE id=?",(new_title, new_done, id))
+    conn.commit()
+    updated_task=conn.execute("SELECT * FROM tasks WHERE id=?",(id,)).fetchone()
+    result=row_to_dict(updated_task)
+    conn.close()
+    return row_to_dict(updated_task)
 
 
 
     # 4. Update the fields if they were provided
     if task_update.title is not None:
+        cursor=conn.execute("INSERT INTO tasks (title) VALUES(?) WHERE id=? ",(task_update.title,id))
+        conn.commit()
         task["title"] = task_update.title
     if task_update.done is not None:
         task["done"] = task_update.done
@@ -147,11 +165,14 @@ def update_task(id: int, task_update: TaskUpdate):
 def delete_task(id: int):
     # 1. Find the task
     task = next((t for t in tasks if t["id"] == id), None)
+    conn=get_db_connection()
+    task=conn.execute("SELECT * FROM tasks WHERE id =?",(id,)).fetchone()
     if task is None:
+        conn.close()
         return JSONResponse(status_code=404, content={"error": f"Task {id} not found"})
-    
-    # 2. Remove it from the list
-    tasks.remove(task)
+    cursor=conn.execute("DELETE FROM tasks WHERE id=?",(id,))
+    conn.commit()
+    conn.close()
     
     # 3. Return 204 No Content (FastAPI's Response object with no body)
     return Response(status_code=204)
