@@ -1,5 +1,5 @@
 
-from database import get_db_connection()
+from database import get_db_connection
 
 def convert_to_bool(tasks, not_list=False):
     if tasks is None:
@@ -23,7 +23,7 @@ def get_all_tasks():
 def get_task_by_id(id:int):
     conn=get_db_connection()
     cursor=conn.cursor()
-    task=cursor.execute("SELECT * FROM tasks WHERE id=(?)"(id,)).fetchone()
+    task=cursor.execute("SELECT * FROM tasks WHERE id=(%s)",(id,)).fetchone()
     conn.close()
     return convert_to_bool(tasks=task , not_list=True)
 
@@ -31,7 +31,7 @@ def get_task_by_id(id:int):
 def create_task(title :str):
     conn=get_db_connection()
     cursor=conn.cursor()
-    cursor.execute("INSERT INTO tasks (title , done) VALUES (?,?) RETURNING id , title,done",(title, False))
+    cursor.execute("INSERT INTO tasks (title , done) VALUES (%s,%s) RETURNING id , title,done",(title, False))
     new_Task=cursor.fetchone()
     conn.commit()
     conn.close()
@@ -39,20 +39,20 @@ def create_task(title :str):
 
 
 
-def update_task(id:int , title:str=None ,done:bool=None ):
+def updated_task_func(id:int , title:str=None ,done:bool=None ):
     conn= get_db_connection()
     cursor=conn.cursor()
-    cursor.execute("UPDATE tasks SET title=? , done=? WHERE id = ?",(title, done ,id))
+    cursor.execute("UPDATE tasks SET title=%s , done=%s WHERE id = %s",(title, done ,id))
     conn.commit()
-    updated_task= cursor.execute("SELECT * FROM tasks WHERE id=?",(id,)).fetchone()
+    updated_task= cursor.execute("SELECT * FROM tasks WHERE id=%s",(id,)).fetchone()
     conn.close()
     return convert_to_bool(updated_task)
 
 
-def delete_task(id:int):
+def deleted_task(id:int):
     conn=get_db_connection()
     cursor=conn.cursor()
-    cursor.execute("DELETE FROM tasks WHERE id=?",(id,))
+    cursor.execute("DELETE FROM tasks WHERE id=%s",(id,))
     conn.commit()
     conn.close()
 
