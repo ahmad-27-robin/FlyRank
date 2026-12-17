@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: postgres
+      POSRGRES_PASSWORD: this_is_@hm3dGhf00r
+      POSRGRES_DB: taskdb
+    volumes:
+              - pgdata:/var/lib/postgresql/data # Persists data!
+              - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432 : 5432"
+
+  app:
+  build: .
+  ports:
+    - "8000 : 8000"
+  environment:
+    - DATABASE_URL= postgresql://postgres:mysecretpassword@db:5432/taskd
+  depends_on:
+    - db
+
+volumes:
+  pgdata:
