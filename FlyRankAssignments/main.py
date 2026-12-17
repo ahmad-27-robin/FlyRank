@@ -2,8 +2,7 @@
 from fastapi import FastAPI , HTTPException , status  , Response
 from fastapi.responses import JSONResponse
 from models import MakeTask , TaskUpdate
-from database import get_db_connection
-from postgres_repo import get_task_by_id , get_all_tasks , updated_task_func ,deleted_task , convert_to_bool ,create_task
+from postgres_repo import get_task_by_id , get_all_tasks , updated_task_func ,deleted_task  ,create_task
 
 
 version="1.0.0"
@@ -42,8 +41,8 @@ def get_tasks():
 @app.get("/tasks/{id}")
 def get_tasks_by_id(id:int):
 
-    if id > len(tasks):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"task {id} not found")
+    # if id > len(tasks):
+    #     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"task {id} not found")
     task=get_task_by_id(id)
     # conn=get_db_connection()
     # task=conn.execute("SELECT * FROM tasks  WHERE id = ?",(id,)).fetchone()
